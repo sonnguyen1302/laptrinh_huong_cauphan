@@ -1,0 +1,172 @@
+@model HomeViewModel
+@{
+    ViewData["Title"] = "Trang chủ";
+    var selectedId = Model.Selected?.Id;
+}
+
+<header class="topbar">
+    <div class="brand">
+        <span class="logo">⚙</span>
+        <div>
+            <h1>Máy tính &amp; Chuyển đổi đơn vị</h1>
+            <p class="subtitle">Kiến trúc Hướng Cấu Phần · Plugin động</p>
+        </div>
+    </div>
+    <div class="topbar-actions">
+        <span class="badge">@Model.Plugins.Count cấu phần đang nạp</span>
+        <form asp-action="Reload" method="post">
+            <input type="hidden" name="selectedId" value="@selectedId" />
+            <button type="submit" class="btn btn-primary">⟳ Nạp lại cấu phần (Reload Plugins)</button>
+        </form>
+    </div>
+</header>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="flash">@Model.Message</div>
+}
+
+<main class="layout">
+    <!-- CỘT TRÁI: danh sách cấu phần -->
+    <aside class="panel">
+        <h2>Danh sách cấu phần</h2>
+
+        @if (Model.Plugins.Count == 0)
+        {
+            <div class="empty">
+                <p><strong>Chưa có cấu phần nào được nạp.</strong></p>
+                @if (Model.PluginFolderEmpty)
+                {
+                    <p>Thư mục <code>plugins/</code> đang trống.</p>
+                }
+                <ol>
+                    <li>Build solution: <code>dotnet build DemoCBP.sln</code></li>
+                    <li>Chép file <code>Plugin.*.dll</code> từ <code>src/Plugins/&lt;Tên&gt;/bin/Debug/net9.0/</code></li>
+                    <li>Dán vào <code>src/App.Host/plugins/</code></li>
+                    <li>Bấm <strong>Reload Plugins</strong> — không cần tắt server.</li>
+                </ol>
+                <p class="muted small">Đường dẫn: <code>@Model.PluginDirectory</code></p>
+            </div>
+        }
+        else
+        {
+            <ul class="plugin-list">
+                @foreach (var p in Model.Plugins)
+                {
+                    var active = p.Instance.Id == selectedId;
+                    <li>
+                        <a class="plugin-card @(active ? "active" : "")" href="/?selectedId=@Uri.EscapeDataString(p.Instance.Id)">
+                            <div class="plugin-head">
+                                <span class="plugin-name">@p.Instance.Name</span>
+                                <span class="version">v@(p.Instance.Version)</span>
+                            </div>
+                            <p class="plugin-desc">@p.Instance.Description</p>
+                            <div class="plugin-meta">
+                                <span>📦 @p.FileName</span>
+                                <span>🕒 @p.LoadedAt.ToString("HH:mm:ss")</span>
+                            </div>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </aside>
+
+    <!-- CỘT PHẢI: thực thi động + nhật ký -->
+    <section class="right">
+        <div class="panel">
+            @if (Model.Selected is null)
+            {
+                <h2>Khu vực thực thi</h2>
+                <p class="muted">Chọn một cấu phần ở cột trái để bắt đầu. Form nhập liệu sẽ được sinh tự động từ <code>GetInputFields()</code>.</p>
+                @if (!string.IsNullOrEmpty(Model.Result))
+                {
+                    <div class="result error">@Model.Result</div>
+                }
+            }
+            else
+            {
+                <h2>@Model.Selected.Name <span class="version">v@(Model.Selected.Version)</span></h2>
+                <p class="muted">@Model.Selected.Description</p>
+
+                <form asp-action="Execute" method="post" class="dynamic-form">
+                    <input type="hidden" name="componentId" value="@Model.Selected.Id" />
+
+                    @foreach (var field in Model.Fields)
+                    {
+                        var inputId = "f_" + field.Key;
+                        var value = Model.ValueFor(field);
+                        <div class="field">
+                            <label for="@inputId">@field.Label</label>
+                            @switch (field.FieldType?.ToLowerInvariant())
+                            {
+                                case "select":
+                                    <select id="@inputId" name="inputs[@field.Key]">
+                                        @foreach (var opt in field.Options ?? new List<string>())
+                                        {
+                                            <option value="@opt" selected="@(opt == value)">@opt</option>
+                                        }
+                                    </select>
+                                    break;
+                                case "number":
+                                    <input id="@inputId" type="number" step="any" name="inputs[@field.Key]" value="@value" />
+                                    break;
+                                default:
+                                    <input id="@inputId" type="text" name="inputs[@field.Key]" value="@value" />
+                                    break;
+                            }
+                        </div>
+                    }
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-success">▶ Thực thi</button>
+                    </div>
+                </form>
+
+                @if (!string.IsNullOrEmpty(Model.Result))
+                {
+                    <div class="result @(Model.ResultIsError ? "error" : "ok")">
+                        <div class="result-label">@(Model.ResultIsError ? "Lỗi" : "Kết quả")</div>
+                        <div class="result-value">@Model.Result</div>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Nhật ký hệ thống (System Logs)</h2>
+                <form asp-action="ClearLogs" method="post">
+                    <input type="hidden" name="selectedId" value="@selectedId" />
+                    <button type="submit" class="btn btn-ghost">🗑 Xóa log</button>
+                </form>
+            </div>
+            <p class="muted small">Plugin gọi ngược Required Interface <code>IComponentLogger</code> do Host cung cấp.</p>
+
+            @if (Model.Logs.Count == 0)
+            {
+                <p class="muted">Chưa có nhật ký.</p>
+            }
+            else
+            {
+                <div class="log-wrap">
+                    <table class="logs">
+                        <thead>
+                            <tr><th>Thời gian</th><th>Cấu phần</th><th>Nội dung</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var log in Model.Logs)
+                            {
+                                <tr class="@(log.ComponentName == "Host" ? "host" : "plugin")">
+                                    <td class="nowrap">@log.Timestamp.ToString("HH:mm:ss")</td>
+                                    <td class="nowrap"><span class="tag">@log.ComponentName</span></td>
+                                    <td>@log.Message</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+</main>

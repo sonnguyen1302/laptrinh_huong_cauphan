@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>App.Host</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    RÀNG BUỘC KIẾN TRÚC: Host CHỈ tham chiếu Core.Contracts.
+    Tuyệt đối không tham chiếu bất kỳ project Plugin nào - plugin được nạp động lúc runtime
+    từ thư mục plugins/.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Core.Contracts\Core.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- Thư mục plugins/ chỉ là dữ liệu runtime, không publish/copy kèm Host. -->
+  <ItemGroup>
+    <None Remove="plugins\**" />
+    <Content Remove="plugins\**" />
+  </ItemGroup>
+
+</Project>
