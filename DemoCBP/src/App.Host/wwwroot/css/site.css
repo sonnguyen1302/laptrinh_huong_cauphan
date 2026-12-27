@@ -168,4 +168,17 @@ code {
 tr.host .tag { background: #f1f5f9; color: #475569; }
 tr.plugin .tag { background: var(--success-soft); color: var(--success); }
 
+/* Shared services & dependencies */
+.section-title { margin-top: 24px !important; padding-top: 16px; border-top: 1px solid var(--border); }
+.service-card { padding: 14px; border: 1px dashed #a5b4fc; border-radius: 10px; background: #fafaff; display: flex; flex-direction: column; gap: 4px; }
+.service-card code { margin-right: 4px; }
+.used-by { color: var(--primary); }
+.dep-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.chip.ok, .dep.ok { background: var(--success-soft); color: var(--success); }
+.chip.missing, .dep.missing { background: var(--danger-soft); color: var(--danger); }
+.deps-box { margin: 0 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.deps-title { font-size: 13px; font-weight: 600; }
+.dep { font-size: 13px; padding: 4px 10px; border-radius: 6px; }
+
 .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }

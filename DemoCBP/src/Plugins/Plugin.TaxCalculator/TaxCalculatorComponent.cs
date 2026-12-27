@@ -4,40 +4,31 @@ using Core.Contracts;
 namespace Plugin.TaxCalculator;
 
 /// <summary>
-/// Cấu phần tính thuế TNCN (minh họa) theo biểu thuế lũy tiến từng phần 7 bậc.
-/// Giảm trừ bản thân 11.000.000 VNĐ/tháng, người phụ thuộc 4.400.000 VNĐ/người/tháng.
+/// TÍNH NĂNG: Tính thuế TNCN hàng tháng (minh họa).
+/// Không tự cài biểu thuế mà TÁI SỬ DỤNG cấu phần dịch vụ dùng chung <see cref="ITaxEngine"/>
+/// (cũng được "Tính lương Gross → Net" và "Lương ngoại tệ → VNĐ" sử dụng).
 /// </summary>
-public class TaxCalculatorComponent : IToolComponent
+public class TaxCalculatorComponent : IToolComponent, IRequiresServices
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
-    private const decimal PersonalDeduction = 11_000_000m;
-    private const decimal DependentDeduction = 4_400_000m;
-
-    // (Giới hạn trên của bậc, thuế suất). decimal.MaxValue = không giới hạn.
-    private static readonly (decimal UpperBound, decimal Rate)[] Brackets =
-    {
-        (5_000_000m, 0.05m),
-        (10_000_000m, 0.10m),
-        (18_000_000m, 0.15m),
-        (32_000_000m, 0.20m),
-        (52_000_000m, 0.25m),
-        (80_000_000m, 0.30m),
-        (decimal.MaxValue, 0.35m),
-    };
-
     private IComponentLogger? _logger;
+    private ITaxEngine? _taxEngine;
 
     public string Id => "tax-calculator";
     public string Name => "Tính thuế TNCN";
-    public string Version => "1.0.0";
-    public string Description => "Tính thuế thu nhập cá nhân hàng tháng (minh họa) theo biểu lũy tiến 7 bậc.";
+    public string Version => "2.0.0";
+    public string Description => "Tính thuế thu nhập cá nhân hàng tháng (minh họa) — dùng lại cấu phần TaxEngine.";
+
+    public IReadOnlyList<Type> RequiredServices { get; } = new[] { typeof(ITaxEngine) };
 
     public void Initialize(IComponentLogger logger)
     {
         _logger = logger;
         _logger.Log(Name, $"Đã khởi tạo cấu phần v{Version}.");
     }
+
+    public void ResolveServices(IComponentRegistry registry) => _taxEngine = registry.Resolve<ITaxEngine>();
 
     public List<InputField> GetInputFields() => new()
     {
@@ -47,6 +38,12 @@ public class TaxCalculatorComponent : IToolComponent
 
     public string Execute(Dictionary<string, string> inputs)
     {
+        if (_taxEngine is null)
+        {
+            _logger?.Log(Name, "Lỗi: thiếu cấu phần phụ thuộc ITaxEngine.");
+            return "Lỗi: Thiếu cấu phần phụ thuộc ITaxEngine — hãy chép Plugin.TaxEngine.dll vào plugins/ rồi bấm Reload.";
+        }
+
         inputs.TryGetValue("monthlyIncome", out var rawIncome);
         inputs.TryGetValue("dependents", out var rawDependents);
 
@@ -63,19 +60,10 @@ public class TaxCalculatorComponent : IToolComponent
             return "Lỗi: Số người phụ thuộc phải là số nguyên không âm.";
         }
 
-        var taxable = Math.Max(0m, income - PersonalDeduction - DependentDeduction * dependents);
+        var r = _taxEngine.Calculate(income, dependents, Name);
 
-        decimal tax = 0m, lower = 0m;
-        foreach (var (upper, rate) in Brackets)
-        {
-            if (taxable <= lower) break;
-            var portion = Math.Min(taxable, upper) - lower;
-            tax += portion * rate;
-            lower = upper;
-        }
-
-        var text = $"Thu nhập tính thuế: {taxable.ToString("#,##0", Vi)} VNĐ | " +
-                   $"Số thuế phải nộp: {tax.ToString("#,##0", Vi)} VNĐ";
+        var text = $"Thu nhập tính thuế: {r.TaxableIncome.ToString("#,##0", Vi)} VNĐ | " +
+                   $"Số thuế phải nộp: {r.Tax.ToString("#,##0", Vi)} VNĐ";
         _logger?.Log(Name, $"Thực thi thành công (thu nhập {income.ToString("#,##0", Vi)}, {dependents} NPT): {text}");
         return text;
     }

@@ -1,14 +1,14 @@
-﻿<#
+<#
 .SYNOPSIS
     Build các project Plugin và chép file .dll sang src/App.Host/plugins/.
 
 .EXAMPLE
-    ./scripts/copy-plugins.ps1                          # build + chép cả 3 plugin
+    ./scripts/copy-plugins.ps1                          # build + chép tất cả plugin (2 dịch vụ + 5 tính năng)
     ./scripts/copy-plugins.ps1 -Plugins LengthConverter # chỉ chép 1 plugin (demo cắm nóng từng bước)
     ./scripts/copy-plugins.ps1 -Clean                   # xóa toàn bộ .dll trong plugins/
 #>
 param(
-    [string[]] $Plugins = @("LengthConverter", "CurrencyConverter", "TaxCalculator"),
+    [string[]] $Plugins = @("TaxEngine", "ExchangeRate", "LengthConverter", "CurrencyConverter", "TaxCalculator", "SalaryCalculator", "ForeignSalary"),
     [string]   $Configuration = "Debug",
     [switch]   $NoBuild,
     [switch]   $Clean

@@ -13,7 +13,7 @@
         </div>
     </div>
     <div class="topbar-actions">
-        <span class="badge">@Model.Plugins.Count cấu phần đang nạp</span>
+        <span class="badge">@Model.Plugins.Count tính năng · @Model.Services.Count dịch vụ dùng chung</span>
         <form asp-action="Reload" method="post">
             <input type="hidden" name="selectedId" value="@selectedId" />
             <button type="submit" class="btn btn-primary">⟳ Nạp lại cấu phần (Reload Plugins)</button>
@@ -29,12 +29,12 @@
 <main class="layout">
     <!-- CỘT TRÁI: danh sách cấu phần -->
     <aside class="panel">
-        <h2>Danh sách cấu phần</h2>
+        <h2>Tính năng (cấu phần có giao diện)</h2>
 
         @if (Model.Plugins.Count == 0)
         {
             <div class="empty">
-                <p><strong>Chưa có cấu phần nào được nạp.</strong></p>
+                <p><strong>Chưa có tính năng nào được nạp.</strong></p>
                 @if (Model.PluginFolderEmpty)
                 {
                     <p>Thư mục <code>plugins/</code> đang trống.</p>
@@ -65,7 +65,43 @@
                                 <span>📦 @p.FileName</span>
                                 <span>🕒 @p.LoadedAt.ToString("HH:mm:ss")</span>
                             </div>
+                            @if (p.Dependencies.Count > 0)
+                            {
+                                <div class="dep-chips">
+                                    @foreach (var d in p.Dependencies)
+                                    {
+                                        <span class="chip @(d.Available ? "ok" : "missing")">@(d.Available ? "✔" : "✘") @d.InterfaceName</span>
+                                    }
+                                </div>
+                            }
                         </a>
+                    </li>
+                }
+            </ul>
+        }
+
+        <h2 class="section-title">Cấu phần dịch vụ dùng chung</h2>
+        <p class="muted small">Không có giao diện; được nhiều tính năng tái sử dụng qua interface (cùng một thể hiện).</p>
+        @if (Model.Services.Count == 0)
+        {
+            <div class="empty small">Chưa nạp cấu phần dịch vụ nào. Chép <code>Plugin.TaxEngine.dll</code> / <code>Plugin.ExchangeRate.dll</code> vào <code>plugins/</code> rồi Reload.</div>
+        }
+        else
+        {
+            <ul class="plugin-list">
+                @foreach (var s in Model.Services)
+                {
+                    <li class="service-card">
+                        <div class="plugin-head">
+                            <span class="plugin-name">@s.Instance.Name</span>
+                            <span class="version">v@(s.Instance.Version)</span>
+                        </div>
+                        <p class="plugin-desc">@s.Instance.Description</p>
+                        <div class="small">Cung cấp: @foreach (var i in s.ProvidedInterfaces) { <code>@i</code> }</div>
+                        <div class="small used-by">
+                            Được dùng bởi <strong>@s.UsedBy.Count</strong> tính năng@(s.UsedBy.Count > 0 ? ": " + string.Join(", ", s.UsedBy) : "")
+                        </div>
+                        <div class="plugin-meta"><span>📦 @s.FileName</span><span>🕒 @s.LoadedAt.ToString("HH:mm:ss")</span></div>
                     </li>
                 }
             </ul>
@@ -88,6 +124,27 @@
             {
                 <h2>@Model.Selected.Name <span class="version">v@(Model.Selected.Version)</span></h2>
                 <p class="muted">@Model.Selected.Description</p>
+
+                @if (Model.SelectedInfo!.Dependencies.Count > 0)
+                {
+                    <div class="deps-box">
+                        <div class="deps-title">Cấu phần dùng chung mà tính năng này tái sử dụng:</div>
+                        @foreach (var d in Model.SelectedInfo.Dependencies)
+                        {
+                            <div class="dep @(d.Available ? "ok" : "missing")">
+                                @(d.Available ? "✔" : "✘") <code>@d.InterfaceName</code>
+                                @if (d.Available)
+                                {
+                                    <span>→ @d.ProviderName</span>
+                                }
+                                else
+                                {
+                                    <span>→ chưa được nạp (thiếu file .dll)</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
 
                 <form asp-action="Execute" method="post" class="dynamic-form">
                     <input type="hidden" name="componentId" value="@Model.Selected.Id" />

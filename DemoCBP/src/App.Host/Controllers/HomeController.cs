@@ -26,7 +26,8 @@ public class HomeController : Controller
     public IActionResult Reload(string? selectedId)
     {
         _plugins.ReloadPlugins();
-        TempData["Message"] = $"Đã nạp lại cấu phần: {_plugins.GetPlugins().Count} cấu phần đang hoạt động.";
+        TempData["Message"] = $"Đã nạp lại cấu phần: {_plugins.GetPlugins().Count} tính năng, " +
+                              $"{_plugins.GetServices().Count} cấu phần dịch vụ dùng chung.";
         return RedirectToAction(nameof(Index), new { selectedId });
     }
 
@@ -76,13 +77,14 @@ public class HomeController : Controller
     private HomeViewModel BuildModel(string? selectedId)
     {
         var plugins = _plugins.GetPlugins();
-        var selected = _plugins.Find(selectedId);
+        var selected = _plugins.FindInfo(selectedId);
 
         return new HomeViewModel
         {
             Plugins = plugins,
-            Selected = selected,
-            Fields = selected?.GetInputFields() ?? new(),
+            Services = _plugins.GetServices(),
+            SelectedInfo = selected,
+            Fields = selected?.Instance.GetInputFields() ?? new(),
             Message = TempData["Message"] as string,
             Logs = _logger.GetLogs(),
             PluginDirectory = _plugins.PluginDirectory,

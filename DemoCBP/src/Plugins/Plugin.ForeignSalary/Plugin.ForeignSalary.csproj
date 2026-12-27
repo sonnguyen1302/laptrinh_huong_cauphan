@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Private=false + ExcludeAssets=runtime: KHÔNG chép Core.Contracts.dll vào output của plugin.
+      Khi nạp vào Host, kiểu IToolComponent sẽ được dùng chung từ AssemblyLoadContext.Default
+      (tránh lỗi xung đột định danh kiểu - Type Identity).
+    -->
+    <ProjectReference Include="..\..\Core.Contracts\Core.Contracts.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+
+</Project>

@@ -6,7 +6,9 @@ namespace App.Host.Models;
 public class HomeViewModel
 {
     public IReadOnlyList<LoadedPluginInfo> Plugins { get; set; } = Array.Empty<LoadedPluginInfo>();
-    public IToolComponent? Selected { get; set; }
+    public IReadOnlyList<LoadedServiceInfo> Services { get; set; } = Array.Empty<LoadedServiceInfo>();
+    public LoadedPluginInfo? SelectedInfo { get; set; }
+    public IToolComponent? Selected => SelectedInfo?.Instance;
     public List<InputField> Fields { get; set; } = new();
 
     /// <summary>Giá trị người dùng vừa nhập (để giữ lại trên form).</summary>
