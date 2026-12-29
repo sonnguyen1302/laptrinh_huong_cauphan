@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Build các module Plugin bằng Maven và chép file .jar sang app-host/plugins/.
 
@@ -38,7 +38,7 @@ if (-not $NoBuild) {
     Write-Host "Build core-contracts + các plugin ($moduleList) ..." -ForegroundColor Cyan
     Push-Location $root
     try {
-        mvn -q -DskipTests package -pl "core-contracts,$moduleList"
+        mvn -q -DskipTests install -pl "core-contracts,$moduleList"
         if ($LASTEXITCODE -ne 0) { throw "Maven build thất bại." }
     } finally {
         Pop-Location

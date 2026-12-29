@@ -3,6 +3,7 @@ package apphost.controllers;
 import apphost.services.HostLoggerService;
 import apphost.services.PluginInfos.LoadedPluginInfo;
 import apphost.services.PluginManager;
+import core.contracts.CalculationGuide;
 import core.contracts.InputField;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,13 +23,21 @@ import java.util.Map;
 public class HomeController {
 
     private static final String INPUT_PREFIX = "inputs[";
+    private static final String VIEW_HOME = "home";
 
     /** Một dòng chi tiết trong kết quả thực thi đã tách. */
     public record ResultItem(String label, String value, boolean primary) {
+        public String getLabel() { return label; }
+        public String getValue() { return value; }
+        public boolean isPrimary() { return primary; }
     }
 
     /** Dữ liệu trình bày kết quả thực thi trên giao diện chính. */
     public record ResultView(String headlineLabel, String headlineValue, List<ResultItem> items, String note) {
+        public String getHeadlineLabel() { return headlineLabel; }
+        public String getHeadlineValue() { return headlineValue; }
+        public List<ResultItem> getItems() { return items; }
+        public String getNote() { return note; }
     }
 
     private final PluginManager pluginManager;
@@ -39,10 +48,10 @@ public class HomeController {
         this.logger = logger;
     }
 
-    @GetMapping("/")
+    @GetMapping({"/", ""})
     public String index(@RequestParam(required = false) String selectedId, Model model) {
         buildModel(model, selectedId, new HashMap<>());
-        return "index";
+        return VIEW_HOME;
     }
 
     @PostMapping("/reload")
@@ -78,7 +87,7 @@ public class HomeController {
             try {
                 result = selected.getInstance().execute(inputs);
                 isError = result != null && result.startsWith("Lỗi");
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 logger.log("Host", "Cấu phần '" + selected.getInstance().getName() + "' ném ngoại lệ: " + ex.getMessage());
                 result = "Tính năng gặp lỗi khi thực thi: " + ex.getMessage();
                 isError = true;
@@ -90,7 +99,13 @@ public class HomeController {
         if (result != null && !isError) {
             model.addAttribute("resultView", parseResultView(result));
         }
-        return "index";
+        return VIEW_HOME;
+    }
+
+    @PostMapping("/clear-logs")
+    public String clearLogs(@RequestParam(required = false) String selectedId, RedirectAttributes ra) {
+        logger.clearLogs();
+        return redirectToIndex(selectedId, ra);
     }
 
     private String redirectToIndex(String selectedId, RedirectAttributes ra) {
@@ -109,7 +124,17 @@ public class HomeController {
             selected = loadedPlugins.get(0);
         }
 
-        List<InputField> fields = selected != null ? selected.getInstance().getInputFields() : new ArrayList<>();
+        List<InputField> fields = new ArrayList<>();
+        if (selected != null) {
+            try {
+                List<InputField> rawFields = selected.getInstance().getInputFields();
+                if (rawFields != null) {
+                    fields = rawFields;
+                }
+            } catch (Throwable ex) {
+                logger.log("Host", "Không đọc được danh sách ô nhập từ '" + selected.getInstance().getName() + "': " + ex.getMessage());
+            }
+        }
 
         // Giá trị hiển thị: ưu tiên giá trị người dùng vừa nhập, nếu không có thì dùng mặc định
         Map<String, String> values = new HashMap<>();
@@ -118,19 +143,32 @@ public class HomeController {
             values.put(f.getKey(), v != null ? v : (f.getDefaultValue() != null ? f.getDefaultValue() : ""));
         }
 
-        boolean hasMissingDeps = selected != null
-                && selected.getDependencies().stream().anyMatch(d -> !d.isAvailable());
+        CalculationGuide guide = safeGetCalculationGuide(selected);
+        boolean hasMissingDeps = selected != null && selected.isMissingDependencies();
 
         model.addAttribute("plugins", loadedPlugins);
         model.addAttribute("selected", selected);
         model.addAttribute("selectedId", selected != null ? selected.getInstance().getId() : null);
-        model.addAttribute("guide", selected != null ? selected.getInstance().getCalculationGuide() : null);
+        model.addAttribute("guide", guide);
         model.addAttribute("hasMissingDeps", hasMissingDeps);
         model.addAttribute("fields", fields);
         model.addAttribute("values", values);
         model.addAttribute("pluginDirectory", pluginManager.getPluginDirectory().toString());
         model.addAttribute("pluginFolderEmpty", pluginManager.isPluginFolderEmpty());
         return selected;
+    }
+
+    /** Đọc hướng dẫn tính toán an toàn, tương thích cả với file plugin .jar biên dịch từ phiên bản cũ. */
+    private CalculationGuide safeGetCalculationGuide(LoadedPluginInfo selected) {
+        if (selected == null) {
+            return null;
+        }
+        try {
+            return selected.getInstance().getCalculationGuide();
+        } catch (Throwable ex) {
+            logger.log("Host", "Bỏ qua hướng dẫn tính toán của '" + selected.getInstance().getName() + "': " + ex.getMessage());
+            return null;
+        }
     }
 
     /**

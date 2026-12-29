@@ -37,7 +37,7 @@
         </a>
 
         <div class="header-controls">
-            <span class="status-count" th:text="|${plugins.size()} tính năng đang nạp|">0 tính năng đang nạp</span>
+            <span class="status-count" th:text="|${plugins != null ? plugins.size() : 0} tính năng đang nạp|">0 tính năng đang nạp</span>
             <form th:action="@{/reload}" method="post">
                 <input type="hidden" name="selectedId" th:value="${selectedId}"/>
                 <button type="submit" class="btn-reload" id="btn-reload-plugins">
@@ -70,19 +70,19 @@
         <div class="sidebar-card">
             <div class="sidebar-header">
                 <h2 class="sidebar-title">Tính năng được nạp</h2>
-                <span class="count-pill" th:text="${plugins.size()}">0</span>
+                <span class="count-pill" th:text="${plugins != null ? plugins.size() : 0}">0</span>
             </div>
 
-            <div class="sidebar-empty" th:if="${plugins.isEmpty()}">
+            <div class="sidebar-empty" th:if="${plugins == null or plugins.isEmpty()}">
                 <p class="empty-heading">Chưa có tính năng nào</p>
                 <p class="empty-copy">Sao chép các gói <code>plugin-*.jar</code> vào thư mục cấu phần rồi nhấn <strong>Nạp lại tính năng</strong>.</p>
-                <div class="dir-box">
+                <div class="dir-box" th:if="${pluginDirectory != null}">
                     <span class="dir-label">Thư mục nạp plugin:</span>
                     <code th:text="${pluginDirectory}"></code>
                 </div>
             </div>
 
-            <nav class="feature-nav" th:unless="${plugins.isEmpty()}">
+            <nav class="feature-nav" th:if="${plugins != null and !plugins.isEmpty()}">
                 <a th:each="p : ${plugins}"
                    th:id="|nav-feature-${p.instance.id}|"
                    class="feature-item"
@@ -97,8 +97,7 @@
                         </span>
                     </div>
                     <p class="feature-summary" th:text="${p.instance.description}"></p>
-                    <div class="feature-warning"
-                         th:if="${!p.dependencies.isEmpty() and p.dependencies.?[!available].size() > 0}">
+                    <div class="feature-warning" th:if="${p.missingDependencies}">
                         <span>Thiếu cấu phần dịch vụ phụ thuộc</span>
                     </div>
                 </a>
@@ -121,7 +120,7 @@
             <h1>Chưa có công cụ tính toán nào sẵn sàng</h1>
             <p class="empty-lead">Hãy nạp các file cấu phần (<code>.jar</code>) vào thư mục <code>plugins/</code> và bấm <strong>Nạp lại tính năng</strong> ở góc phải phía trên để bắt đầu sử dụng.</p>
             <ol class="setup-steps">
-                <li>Đóng gói các cấu phần bằng lệnh <code>mvn package -DskipTests</code></li>
+                <li>Đóng gói các cấu phần bằng lệnh <code>mvn clean install -DskipTests</code></li>
                 <li>Chép các file <code>plugin-*.jar</code> vào thư mục <code th:text="${pluginDirectory}"></code></li>
                 <li>Bấm nút <strong>Nạp lại tính năng</strong> mà không cần khởi động lại máy chủ</li>
             </ol>

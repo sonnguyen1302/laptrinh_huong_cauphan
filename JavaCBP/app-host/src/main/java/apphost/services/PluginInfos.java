@@ -55,6 +55,11 @@ public final class PluginInfos {
 
         /** Các cấu phần dịch vụ mà tính năng này tái sử dụng. */
         public List<DependencyStatus> getDependencies() { return dependencies; }
+
+        /** Có phụ thuộc dịch vụ nào chưa được nạp hay không. */
+        public boolean isMissingDependencies() {
+            return dependencies != null && dependencies.stream().anyMatch(d -> !d.isAvailable());
+        }
     }
 
     /** Cấu phần dịch vụ dùng chung đã nạp. */

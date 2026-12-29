@@ -58,8 +58,8 @@ flowchart LR
 Mở terminal / PowerShell tại thư mục `JavaCBP`:
 
 ```powershell
-# 1. Build toàn bộ 9 module
-mvn clean package -DskipTests
+# 1. Build và cài đặt toàn bộ module vào local Maven repo
+mvn clean install -DskipTests
 
 # 2. Chạy Web Host (mặc định tại cổng 8080)
 mvn -pl app-host spring-boot:run

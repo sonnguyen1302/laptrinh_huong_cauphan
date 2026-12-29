@@ -11,6 +11,8 @@ public class CalculationGuide {
 
     /** Một thẻ thông số nổi bật (VD: "Giảm trừ gia cảnh bản thân" → "11.000.000đ"). */
     public record HighlightStat(String label, String value) {
+        public String getLabel() { return label; }
+        public String getValue() { return value; }
     }
 
     private final List<String> notes;
