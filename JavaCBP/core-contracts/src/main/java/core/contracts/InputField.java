@@ -22,19 +22,36 @@ public class InputField {
     /** Danh sách lựa chọn (dùng khi fieldType == "select"). */
     private List<String> options;
 
+    /** Đơn vị hiển thị bên phải ô nhập (tùy chọn), VD: "VNĐ", "Người". */
+    private String unit;
+
+    /** Gợi ý nhập liệu (tùy chọn), VD: "VD: 30000000". */
+    private String placeholder;
+
     public InputField() {
     }
 
-    public InputField(String key, String label, String fieldType, String defaultValue, List<String> options) {
+    public InputField(String key, String label, String fieldType, String defaultValue, List<String> options,
+                      String unit, String placeholder) {
         this.key = key;
         this.label = label;
         this.fieldType = fieldType;
         this.defaultValue = defaultValue;
         this.options = options;
+        this.unit = unit;
+        this.placeholder = placeholder;
+    }
+
+    public InputField(String key, String label, String fieldType, String defaultValue, List<String> options) {
+        this(key, label, fieldType, defaultValue, options, null, null);
     }
 
     public InputField(String key, String label, String fieldType, String defaultValue) {
-        this(key, label, fieldType, defaultValue, null);
+        this(key, label, fieldType, defaultValue, null, null, null);
+    }
+
+    public InputField(String key, String label, String fieldType, String defaultValue, String unit, String placeholder) {
+        this(key, label, fieldType, defaultValue, null, unit, placeholder);
     }
 
     public String getKey() { return key; }
@@ -51,4 +68,10 @@ public class InputField {
 
     public List<String> getOptions() { return options; }
     public void setOptions(List<String> options) { this.options = options; }
+
+    public String getUnit() { return unit; }
+    public void setUnit(String unit) { this.unit = unit; }
+
+    public String getPlaceholder() { return placeholder; }
+    public void setPlaceholder(String placeholder) { this.placeholder = placeholder; }
 }

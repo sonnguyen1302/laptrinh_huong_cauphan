@@ -25,4 +25,12 @@ public interface IToolComponent {
     List<InputField> getInputFields();
 
     String execute(Map<String, String> inputs);
+
+    /**
+     * Cung cấp thông tin giải thích cách tính toán, công thức và bảng tham chiếu (tùy chọn).
+     * Mặc định trả về {@code null} để tương thích ngược với mọi plugin cũ.
+     */
+    default CalculationGuide getCalculationGuide() {
+        return null;
+    }
 }

@@ -1,5 +1,7 @@
 package plugin.currencyconverter;
 
+import core.contracts.CalculationGuide;
+import core.contracts.CalculationGuide.HighlightStat;
 import core.contracts.IComponentLogger;
 import core.contracts.IComponentRegistry;
 import core.contracts.IExchangeRateService;
@@ -30,7 +32,7 @@ public class CurrencyConverterComponent implements IToolComponent, IRequiresServ
     @Override public String getId() { return "currency-converter"; }
     @Override public String getName() { return "Chuyển đổi tiền tệ"; }
     @Override public String getVersion() { return "2.0.0"; }
-    @Override public String getDescription() { return "Quy đổi VND, USD, EUR, JPY — dùng lại cấu phần ExchangeRate."; }
+    @Override public String getDescription() { return "Quy đổi hai chiều giữa VND, USD, EUR và JPY thông qua bảng tỷ giá tham chiếu."; }
 
     @Override
     public List<Class<?>> getRequiredServices() {
@@ -52,9 +54,34 @@ public class CurrencyConverterComponent implements IToolComponent, IRequiresServ
     public List<InputField> getInputFields() {
         List<String> currencies = rates != null ? rates.getSupportedCurrencies() : FALLBACK_CURRENCIES;
         return List.of(
-                new InputField("amount", "Số tiền", "number", "100"),
+                new InputField("amount", "Số tiền cần quy đổi", "number", "100", null, "VD: 100"),
                 new InputField("fromCurrency", "Từ loại tiền", "select", "USD", currencies),
                 new InputField("toCurrency", "Sang loại tiền", "select", "VND", currencies));
+    }
+
+    @Override
+    public CalculationGuide getCalculationGuide() {
+        return new CalculationGuide(
+                List.of(
+                        "Mọi cặp tiền tệ được quy đổi bắc cầu thông qua đồng tiền cơ sở là VNĐ với độ chính xác thập phân 10 chữ số trước khi làm tròn hiển thị.",
+                        "Hỗ trợ chuyển đổi hai chiều bất kỳ giữa 4 đồng tiền: VND, USD, EUR và JPY.",
+                        "Sử dụng bảng tỷ giá tham chiếu cố định từ cấu phần dịch vụ ExchangeRate để đảm bảo nhất quán trên toàn hệ thống."
+                ),
+                "Công thức tỷ giá chéo: Tỷ giá (A → B) = Tỷ giá (A → VNĐ) ÷ Tỷ giá (B → VNĐ). Số tiền nhận được = Số tiền gốc × Tỷ giá (A → B).",
+                List.of(
+                        new HighlightStat("1 USD (Đô la Mỹ)", "25.000đ"),
+                        new HighlightStat("1 EUR (Euro)", "27.000đ"),
+                        new HighlightStat("1 JPY (Yên Nhật)", "170đ")
+                ),
+                "Bảng tỷ giá cơ sở dùng trong tính toán",
+                List.of("Mã tiền tệ", "Đơn vị gốc", "Giá trị quy đổi ra VNĐ", "Quy đổi ngược từ 1.000.000 VNĐ"),
+                List.of(
+                        List.of("USD", "1 USD", "25.000 VNĐ", "40 USD"),
+                        List.of("EUR", "1 EUR", "27.000 VNĐ", "≈ 37,037 EUR"),
+                        List.of("JPY", "1 JPY", "170 VNĐ", "≈ 5.882,3529 JPY"),
+                        List.of("VND", "1 VND", "1 VNĐ", "1.000.000 VNĐ")
+                )
+        );
     }
 
     @Override

@@ -23,6 +23,14 @@ public class HomeController {
 
     private static final String INPUT_PREFIX = "inputs[";
 
+    /** Một dòng chi tiết trong kết quả thực thi đã tách. */
+    public record ResultItem(String label, String value, boolean primary) {
+    }
+
+    /** Dữ liệu trình bày kết quả thực thi trên giao diện chính. */
+    public record ResultView(String headlineLabel, String headlineValue, List<ResultItem> items, String note) {
+    }
+
     private final PluginManager pluginManager;
     private final HostLoggerService logger;
 
@@ -40,8 +48,10 @@ public class HomeController {
     @PostMapping("/reload")
     public String reload(@RequestParam(required = false) String selectedId, RedirectAttributes ra) {
         pluginManager.reloadPlugins();
-        ra.addFlashAttribute("message", "Đã nạp lại cấu phần: " + pluginManager.getPlugins().size() + " tính năng, "
-                + pluginManager.getServices().size() + " cấu phần dịch vụ dùng chung.");
+        int count = pluginManager.getPlugins().size();
+        ra.addFlashAttribute("message", count > 0
+                ? "Đã nạp thành công " + count + " tính năng tính toán."
+                : "Đã quét thư mục plugins/: hiện chưa có tính năng nào được nạp.");
         return redirectToIndex(selectedId, ra);
     }
 
@@ -61,8 +71,8 @@ public class HomeController {
         String result;
         boolean isError;
 
-        if (selected == null) {
-            result = "Không tìm thấy cấu phần '" + componentId + "'. Có thể cấu phần đã bị gỡ — hãy bấm Reload.";
+        if (selected == null || !componentId.equals(selected.getInstance().getId())) {
+            result = "Không tìm thấy tính năng '" + componentId + "'. Có thể file plugin đã bị gỡ — hãy bấm Nạp lại tính năng.";
             isError = true;
         } else {
             try {
@@ -70,22 +80,17 @@ public class HomeController {
                 isError = result != null && result.startsWith("Lỗi");
             } catch (RuntimeException ex) {
                 logger.log("Host", "Cấu phần '" + selected.getInstance().getName() + "' ném ngoại lệ: " + ex.getMessage());
-                result = "Cấu phần gặp lỗi khi thực thi: " + ex.getMessage();
+                result = "Tính năng gặp lỗi khi thực thi: " + ex.getMessage();
                 isError = true;
             }
         }
 
         model.addAttribute("result", result);
         model.addAttribute("resultIsError", isError);
-        // Refresh logs after execution so the plugin's callback is visible immediately
-        model.addAttribute("logs", logger.getLogs());
+        if (result != null && !isError) {
+            model.addAttribute("resultView", parseResultView(result));
+        }
         return "index";
-    }
-
-    @PostMapping("/clear-logs")
-    public String clearLogs(@RequestParam(required = false) String selectedId, RedirectAttributes ra) {
-        logger.clearLogs();
-        return redirectToIndex(selectedId, ra);
     }
 
     private String redirectToIndex(String selectedId, RedirectAttributes ra) {
@@ -96,7 +101,14 @@ public class HomeController {
     }
 
     private LoadedPluginInfo buildModel(Model model, String selectedId, Map<String, String> inputs) {
+        List<LoadedPluginInfo> loadedPlugins = pluginManager.getPlugins();
         LoadedPluginInfo selected = pluginManager.findInfo(selectedId).orElse(null);
+
+        // Tự động chọn tính năng đầu tiên nếu người dùng chưa chọn để mở vào là dùng được ngay
+        if (selected == null && (selectedId == null || selectedId.isBlank()) && !loadedPlugins.isEmpty()) {
+            selected = loadedPlugins.get(0);
+        }
+
         List<InputField> fields = selected != null ? selected.getInstance().getInputFields() : new ArrayList<>();
 
         // Giá trị hiển thị: ưu tiên giá trị người dùng vừa nhập, nếu không có thì dùng mặc định
@@ -106,15 +118,56 @@ public class HomeController {
             values.put(f.getKey(), v != null ? v : (f.getDefaultValue() != null ? f.getDefaultValue() : ""));
         }
 
-        model.addAttribute("plugins", pluginManager.getPlugins());
-        model.addAttribute("services", pluginManager.getServices());
+        boolean hasMissingDeps = selected != null
+                && selected.getDependencies().stream().anyMatch(d -> !d.isAvailable());
+
+        model.addAttribute("plugins", loadedPlugins);
         model.addAttribute("selected", selected);
         model.addAttribute("selectedId", selected != null ? selected.getInstance().getId() : null);
+        model.addAttribute("guide", selected != null ? selected.getInstance().getCalculationGuide() : null);
+        model.addAttribute("hasMissingDeps", hasMissingDeps);
         model.addAttribute("fields", fields);
         model.addAttribute("values", values);
-        model.addAttribute("logs", logger.getLogs());
         model.addAttribute("pluginDirectory", pluginManager.getPluginDirectory().toString());
         model.addAttribute("pluginFolderEmpty", pluginManager.isPluginFolderEmpty());
         return selected;
+    }
+
+    /**
+     * Tách chuỗi kết quả dạng "Nhãn 1: Giá trị 1 | Nhãn 2: Giá trị 2 (ghi chú)"
+     * thành cấu trúc hiển thị trực quan gồm kết quả chính, bảng chi tiết từng bước và ghi chú.
+     */
+    private static ResultView parseResultView(String raw) {
+        String text = raw.trim();
+        String note = null;
+
+        if (text.endsWith(")")) {
+            int openIdx = text.lastIndexOf(" (");
+            if (openIdx > 0) {
+                note = text.substring(openIdx + 2, text.length() - 1).trim();
+                text = text.substring(0, openIdx).trim();
+            }
+        }
+
+        if (text.contains(" | ")) {
+            String[] parts = text.split("\\s*\\|\\s*");
+            List<ResultItem> items = new ArrayList<>();
+            for (int i = 0; i < parts.length; i++) {
+                String part = parts[i];
+                int colon = part.indexOf(':');
+                boolean isLast = (i == parts.length - 1);
+                if (colon > 0) {
+                    String label = part.substring(0, colon).trim();
+                    String val = part.substring(colon + 1).trim();
+                    items.add(new ResultItem(label, val, isLast));
+                } else {
+                    items.add(new ResultItem("Kết quả", part.trim(), isLast));
+                }
+            }
+            ResultItem primary = items.get(items.size() - 1);
+            return new ResultView(primary.label(), primary.value(), items, note);
+        }
+
+        return new ResultView("Kết quả tính toán", text, List.of(), note);
     }
 }

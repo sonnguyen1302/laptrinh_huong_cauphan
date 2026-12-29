@@ -3,181 +3,296 @@
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Trang chủ - Máy tính &amp; Chuyển đổi (CBP · Java Spring)</title>
+    <title th:text="${selected != null ? selected.instance.name + ' — Công cụ Tính toán &amp; Chuyển đổi' : 'Công cụ Tính toán &amp; Chuyển đổi'}">Công cụ Tính toán &amp; Chuyển đổi</title>
+    <meta name="description" content="Công cụ tính toán thuế thu nhập cá nhân, lương Gross sang Net và chuyển đổi đơn vị trực tuyến với hướng dẫn công thức chi tiết."/>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap"
+          rel="stylesheet" media="print" onload="this.media='all'"/>
     <link rel="stylesheet" th:href="@{/css/site.css}"/>
 </head>
 <body>
 
-<header class="topbar">
-    <div class="brand">
-        <span class="logo">⚙</span>
-        <div>
-            <h1>Máy tính &amp; Chuyển đổi đơn vị</h1>
-            <p class="subtitle">Kiến trúc Hướng Cấu Phần · Plugin động · Java Spring Boot</p>
+<header class="app-header">
+    <div class="header-inner">
+        <a th:href="@{/}" class="brand" id="brand-home-link">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="2" width="16" height="20" rx="2"/>
+                    <line x1="8" y1="6" x2="16" y2="6"/>
+                    <line x1="16" y1="14" x2="16" y2="18"/>
+                    <path d="M16 10h.01"/>
+                    <path d="M12 10h.01"/>
+                    <path d="M8 10h.01"/>
+                    <path d="M12 14h.01"/>
+                    <path d="M8 14h.01"/>
+                    <path d="M12 18h.01"/>
+                    <path d="M8 18h.01"/>
+                </svg>
+            </span>
+            <div class="brand-copy">
+                <span class="brand-title">Công cụ Tính toán &amp; Chuyển đổi</span>
+                <span class="brand-sub">Hệ thống cấu phần tính toán động</span>
+            </div>
+        </a>
+
+        <div class="header-controls">
+            <span class="status-count" th:text="|${plugins.size()} tính năng đang nạp|">0 tính năng đang nạp</span>
+            <form th:action="@{/reload}" method="post">
+                <input type="hidden" name="selectedId" th:value="${selectedId}"/>
+                <button type="submit" class="btn-reload" id="btn-reload-plugins">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                    <span>Nạp lại tính năng</span>
+                </button>
+            </form>
         </div>
-    </div>
-    <div class="topbar-actions">
-        <span class="badge" th:text="|${plugins.size()} tính năng · ${services.size()} dịch vụ dùng chung|"></span>
-        <form th:action="@{/reload}" method="post">
-            <input type="hidden" name="selectedId" th:value="${selectedId}"/>
-            <button type="submit" class="btn btn-primary">⟳ Nạp lại cấu phần (Reload Plugins)</button>
-        </form>
     </div>
 </header>
 
-<div class="flash" th:if="${message != null}" th:text="${message}"></div>
+<div class="toast-wrap" th:if="${message != null}">
+    <div class="toast-banner" role="status">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        <span th:text="${message}"></span>
+    </div>
+</div>
 
-<main class="layout">
-    <!-- CỘT TRÁI: danh sách cấu phần -->
-    <aside class="panel">
-        <h2>Tính năng (cấu phần có giao diện)</h2>
+<main class="workspace-shell">
+    <!-- KHU VỰC PHỤ: Danh sách chọn các tính năng được nạp -->
+    <aside class="feature-sidebar" aria-label="Danh sách tính năng được nạp">
+        <div class="sidebar-card">
+            <div class="sidebar-header">
+                <h2 class="sidebar-title">Tính năng được nạp</h2>
+                <span class="count-pill" th:text="${plugins.size()}">0</span>
+            </div>
 
-        <div class="empty" th:if="${plugins.isEmpty()}">
-            <p><strong>Chưa có tính năng nào được nạp.</strong></p>
-            <p th:if="${pluginFolderEmpty}">Thư mục <code>plugins/</code> đang trống.</p>
-            <ol>
-                <li>Build: <code>mvn package</code></li>
-                <li>Chép file <code>plugin-*.jar</code> từ <code>plugins/&lt;tên&gt;/target/</code></li>
-                <li>Dán vào <code>app-host/plugins/</code></li>
-                <li>Bấm <strong>Reload Plugins</strong> — không cần tắt server.</li>
-            </ol>
-            <p class="muted small">Đường dẫn: <code th:text="${pluginDirectory}"></code></p>
-        </div>
+            <div class="sidebar-empty" th:if="${plugins.isEmpty()}">
+                <p class="empty-heading">Chưa có tính năng nào</p>
+                <p class="empty-copy">Sao chép các gói <code>plugin-*.jar</code> vào thư mục cấu phần rồi nhấn <strong>Nạp lại tính năng</strong>.</p>
+                <div class="dir-box">
+                    <span class="dir-label">Thư mục nạp plugin:</span>
+                    <code th:text="${pluginDirectory}"></code>
+                </div>
+            </div>
 
-        <ul class="plugin-list" th:unless="${plugins.isEmpty()}">
-            <li th:each="p : ${plugins}">
-                <a class="plugin-card"
-                   th:classappend="${selectedId != null and selectedId == p.instance.id} ? 'active'"
+            <nav class="feature-nav" th:unless="${plugins.isEmpty()}">
+                <a th:each="p : ${plugins}"
+                   th:id="|nav-feature-${p.instance.id}|"
+                   class="feature-item"
+                   th:classappend="${selectedId != null and selectedId == p.instance.id} ? 'is-active'"
                    th:href="@{/(selectedId=${p.instance.id})}">
-                    <div class="plugin-head">
-                        <span class="plugin-name" th:text="${p.instance.name}"></span>
-                        <span class="version" th:text="|v${p.instance.version}|"></span>
+                    <div class="feature-item-top">
+                        <span class="feature-name" th:text="${p.instance.name}">Tên tính năng</span>
+                        <span class="feature-arrow" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="9 18 15 12 9 6"/>
+                            </svg>
+                        </span>
                     </div>
-                    <p class="plugin-desc" th:text="${p.instance.description}"></p>
-                    <div class="plugin-meta">
-                        <span th:text="|📦 ${p.fileName}|"></span>
-                        <span th:text="|🕒 ${p.loadedAtText}|"></span>
-                    </div>
-                    <div class="dep-chips" th:unless="${p.dependencies.isEmpty()}">
-                        <span th:each="d : ${p.dependencies}" class="chip"
-                              th:classappend="${d.available} ? 'ok' : 'missing'"
-                              th:text="${(d.available ? '✔ ' : '✘ ') + d.interfaceName}"></span>
+                    <p class="feature-summary" th:text="${p.instance.description}"></p>
+                    <div class="feature-warning"
+                         th:if="${!p.dependencies.isEmpty() and p.dependencies.?[!available].size() > 0}">
+                        <span>Thiếu cấu phần dịch vụ phụ thuộc</span>
                     </div>
                 </a>
-            </li>
-        </ul>
-
-        <h2 class="section-title">Cấu phần dịch vụ dùng chung</h2>
-        <p class="muted small">Không có giao diện; được nhiều tính năng tái sử dụng qua interface (cùng một thể hiện).</p>
-
-        <div class="empty small" th:if="${services.isEmpty()}">
-            Chưa nạp cấu phần dịch vụ nào. Chép <code>plugin-tax-engine.jar</code> / <code>plugin-exchange-rate.jar</code>
-            vào <code>plugins/</code> rồi Reload.
+            </nav>
         </div>
-
-        <ul class="plugin-list" th:unless="${services.isEmpty()}">
-            <li class="service-card" th:each="s : ${services}">
-                <div class="plugin-head">
-                    <span class="plugin-name" th:text="${s.instance.name}"></span>
-                    <span class="version" th:text="|v${s.instance.version}|"></span>
-                </div>
-                <p class="plugin-desc" th:text="${s.instance.description}"></p>
-                <div class="small">Cung cấp: <code th:each="i : ${s.providedInterfaces}" th:text="${i}"></code></div>
-                <div class="small used-by">
-                    Được dùng bởi <strong th:text="${s.usedBy.size()}"></strong> tính năng<span
-                        th:unless="${s.usedBy.isEmpty()}" th:text="|: ${#strings.listJoin(s.usedBy, ', ')}|"></span>
-                </div>
-                <div class="plugin-meta">
-                    <span th:text="|📦 ${s.fileName}|"></span>
-                    <span th:text="|🕒 ${s.loadedAtText}|"></span>
-                </div>
-            </li>
-        </ul>
     </aside>
 
-    <!-- CỘT PHẢI: thực thi động + nhật ký -->
-    <section class="right">
-        <div class="panel" th:if="${selected == null}">
-            <h2>Khu vực thực thi</h2>
-            <p class="muted">Chọn một tính năng ở cột trái để bắt đầu. Form nhập liệu sẽ được sinh tự động từ
-                <code>getInputFields()</code>.</p>
-            <div class="result error" th:if="${result != null}" th:text="${result}"></div>
+    <!-- KHU VỰC CHÍNH: Giải thích cách tính toán & Thực thi -->
+    <section class="main-stage" aria-label="Khu vực thực thi chính">
+
+        <!-- Trạng thái chưa có tính năng nào được nạp -->
+        <div class="stage-card empty-stage" th:if="${selected == null}">
+            <div class="empty-icon" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                    <line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
+            </div>
+            <h1>Chưa có công cụ tính toán nào sẵn sàng</h1>
+            <p class="empty-lead">Hãy nạp các file cấu phần (<code>.jar</code>) vào thư mục <code>plugins/</code> và bấm <strong>Nạp lại tính năng</strong> ở góc phải phía trên để bắt đầu sử dụng.</p>
+            <ol class="setup-steps">
+                <li>Đóng gói các cấu phần bằng lệnh <code>mvn package -DskipTests</code></li>
+                <li>Chép các file <code>plugin-*.jar</code> vào thư mục <code th:text="${pluginDirectory}"></code></li>
+                <li>Bấm nút <strong>Nạp lại tính năng</strong> mà không cần khởi động lại máy chủ</li>
+            </ol>
+            <div class="alert-error" th:if="${result != null}" th:text="${result}"></div>
         </div>
 
-        <div class="panel" th:if="${selected != null}">
-            <h2><span th:text="${selected.instance.name}"></span>
-                <span class="version" th:text="|v${selected.instance.version}|"></span></h2>
-            <p class="muted" th:text="${selected.instance.description}"></p>
-
-            <div class="deps-box" th:unless="${selected.dependencies.isEmpty()}">
-                <div class="deps-title">Cấu phần dùng chung mà tính năng này tái sử dụng:</div>
-                <div th:each="d : ${selected.dependencies}" class="dep"
-                     th:classappend="${d.available} ? 'ok' : 'missing'">
-                    <span th:text="${d.available} ? '✔' : '✘'"></span>
-                    <code th:text="${d.interfaceName}"></code>
-                    <span th:text="${d.available ? '→ ' + d.providerName : '→ chưa được nạp (thiếu file .jar)'}"></span>
+        <!-- Trạng thái đã chọn một tính năng -->
+        <article class="stage-card" th:if="${selected != null}">
+            <header class="tool-header">
+                <div class="tool-heading-row">
+                    <h1 class="tool-title" th:text="${selected.instance.name}">Tên công cụ</h1>
+                    <span class="tool-version" th:text="|v${selected.instance.version}|">v1.0</span>
                 </div>
+                <p class="tool-subtitle" th:text="${selected.instance.description}"></p>
+            </header>
+
+            <!-- Cảnh báo chỉ hiện khi thiếu file .jar dịch vụ dùng chung -->
+            <div class="missing-dep-banner" th:if="${hasMissingDeps}">
+                <div class="missing-dep-title">Tính năng này đang thiếu cấu phần dịch vụ đi kèm:</div>
+                <ul class="missing-dep-list">
+                    <li th:each="d : ${selected.dependencies}" th:unless="${d.available}">
+                        Cần bổ sung cấu phần cung cấp <code th:text="${d.interfaceName}"></code> vào thư mục <code>plugins/</code> rồi bấm <strong>Nạp lại tính năng</strong>.
+                    </li>
+                </ul>
             </div>
 
-            <form th:action="@{/execute}" method="post" class="dynamic-form">
-                <input type="hidden" name="componentId" th:value="${selected.instance.id}"/>
-
-                <div class="field" th:each="f : ${fields}">
-                    <label th:for="|f_${f.key}|" th:text="${f.label}"></label>
-                    <th:block th:switch="${f.fieldType}">
-                        <select th:case="'select'" th:id="|f_${f.key}|" th:name="|inputs[${f.key}]|">
-                            <option th:each="opt : ${f.options}" th:value="${opt}" th:text="${opt}"
-                                    th:selected="${opt == values[f.key]}"></option>
-                        </select>
-                        <input th:case="'number'" type="number" step="any" th:id="|f_${f.key}|"
-                               th:name="|inputs[${f.key}]|" th:value="${values[f.key]}"/>
-                        <input th:case="*" type="text" th:id="|f_${f.key}|"
-                               th:name="|inputs[${f.key}]|" th:value="${values[f.key]}"/>
-                    </th:block>
+            <!-- PHẦN GIẢI THÍCH QUY TẮC & CÔNG THỨC TÍNH TOÁN -->
+            <section class="guide-section" th:if="${guide != null}" aria-label="Quy tắc và công thức tính toán">
+                <div class="guide-box" th:if="${!guide.notes.isEmpty() or guide.formulaSummary != null}">
+                    <ul class="guide-notes" th:unless="${guide.notes.isEmpty()}">
+                        <li th:each="note : ${guide.notes}">
+                            <span class="info-dot" aria-hidden="true">i</span>
+                            <span th:text="${note}"></span>
+                        </li>
+                    </ul>
+                    <p class="guide-formula" th:if="${guide.formulaSummary != null}" th:text="${guide.formulaSummary}"></p>
                 </div>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-success">▶ Thực thi</button>
+                <!-- Các thẻ thông số định mức nổi bật -->
+                <div class="highlight-grid" th:unless="${guide.highlights.isEmpty()}">
+                    <div class="highlight-card" th:each="h : ${guide.highlights}">
+                        <span class="highlight-label" th:text="${h.label}">Nhãn thông số</span>
+                        <strong class="highlight-value" th:text="${h.value}">Giá trị</strong>
+                    </div>
                 </div>
-            </form>
+            </section>
 
-            <div class="result" th:if="${result != null}" th:classappend="${resultIsError} ? 'error' : 'ok'">
-                <div class="result-label" th:text="${resultIsError} ? 'Lỗi' : 'Kết quả'"></div>
-                <div class="result-value" th:text="${result}"></div>
-            </div>
-        </div>
+            <!-- FORM NHẬP LIỆU & THỰC THI -->
+            <section class="execution-section" aria-label="Biểu mẫu nhập liệu">
+                <form th:action="@{/execute}" method="post" class="calc-form" id="tool-execution-form">
+                    <input type="hidden" name="componentId" th:value="${selected.instance.id}"/>
 
-        <div class="panel">
-            <div class="panel-head">
-                <h2>Nhật ký hệ thống (System Logs)</h2>
-                <form th:action="@{/clear-logs}" method="post">
-                    <input type="hidden" name="selectedId" th:value="${selectedId}"/>
-                    <button type="submit" class="btn btn-ghost">🗑 Xóa log</button>
+                    <div class="fields-grid">
+                        <div class="form-field" th:each="f : ${fields}">
+                            <label class="field-label" th:for="|f_${f.key}|" th:text="${f.label}"></label>
+
+                            <div class="input-control" th:switch="${f.fieldType}">
+                                <!-- Biểu tượng minh họa ngữ cảnh bên trái -->
+                                <span class="input-icon" aria-hidden="true" th:if="${f.key == 'dependents'}">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                        <circle cx="9" cy="7" r="4"/>
+                                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                                    </svg>
+                                </span>
+                                <span class="input-icon" aria-hidden="true" th:if="${f.key != 'dependents' and f.fieldType == 'select'}">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="17 1 21 5 17 9"/>
+                                        <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                                        <polyline points="7 23 3 19 7 15"/>
+                                        <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                                    </svg>
+                                </span>
+                                <span class="input-icon" aria-hidden="true" th:if="${f.key != 'dependents' and f.fieldType != 'select'}">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="6" width="20" height="12" rx="2"/>
+                                        <circle cx="12" cy="12" r="2.5"/>
+                                        <path d="M6 12h.01M18 12h.01"/>
+                                    </svg>
+                                </span>
+
+                                <select th:case="'select'"
+                                        th:id="|f_${f.key}|"
+                                        th:name="|inputs[${f.key}]|">
+                                    <option th:each="opt : ${f.options}"
+                                            th:value="${opt}"
+                                            th:text="${opt}"
+                                            th:selected="${opt == values[f.key]}"></option>
+                                </select>
+
+                                <input th:case="'number'"
+                                       type="number"
+                                       step="any"
+                                       th:id="|f_${f.key}|"
+                                       th:name="|inputs[${f.key}]|"
+                                       th:value="${values[f.key]}"
+                                       th:placeholder="${f.placeholder != null ? f.placeholder : ''}"
+                                       required="required"/>
+
+                                <input th:case="*"
+                                       type="text"
+                                       th:id="|f_${f.key}|"
+                                       th:name="|inputs[${f.key}]|"
+                                       th:value="${values[f.key]}"
+                                       th:placeholder="${f.placeholder != null ? f.placeholder : ''}"/>
+
+                                <span class="input-unit" th:if="${f.unit != null and !f.unit.isBlank()}" th:text="${f.unit}"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="submit-row">
+                        <button type="submit" class="btn-calculate" id="btn-execute-calculation">
+                            <span>Tính kết quả</span>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12"/>
+                                <polyline points="12 5 19 12 12 19"/>
+                            </svg>
+                        </button>
+                    </div>
                 </form>
-            </div>
-            <p class="muted small">Plugin gọi ngược Required Interface <code>IComponentLogger</code> do Host cung cấp.</p>
 
-            <p class="muted" th:if="${logs.isEmpty()}">Chưa có nhật ký.</p>
-            <div class="log-wrap" th:unless="${logs.isEmpty()}">
-                <table class="logs">
-                    <thead>
-                    <tr><th>Thời gian</th><th>Cấu phần</th><th>Nội dung</th></tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="log : ${logs}" th:class="${log.componentName == 'Host'} ? 'host' : 'plugin'">
-                        <td class="nowrap" th:text="${log.timeText}"></td>
-                        <td class="nowrap"><span class="tag" th:text="${log.componentName}"></span></td>
-                        <td th:text="${log.message}"></td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+                <!-- KẾT QUẢ THỰC THI -->
+                <div class="alert-error" th:if="${result != null and resultIsError}" role="alert">
+                    <strong class="error-heading">Không thể thực hiện phép tính</strong>
+                    <p th:text="${result}"></p>
+                </div>
+
+                <div class="result-panel" th:if="${result != null and !resultIsError and resultView != null}" id="calculation-result-panel">
+                    <div class="result-hero">
+                        <span class="result-hero-label" th:text="${resultView.headlineLabel}">Kết quả</span>
+                        <strong class="result-hero-value" th:text="${resultView.headlineValue}">0</strong>
+                        <p class="result-note" th:if="${resultView.note != null}" th:text="${resultView.note}"></p>
+                    </div>
+
+                    <div class="breakdown-wrap" th:if="${resultView.items.size() > 1}">
+                        <h3 class="breakdown-title">Diễn giải chi tiết từng khoản</h3>
+                        <div class="breakdown-list">
+                            <div class="breakdown-row"
+                                 th:each="item : ${resultView.items}"
+                                 th:classappend="${item.primary} ? 'is-total'">
+                                <span class="breakdown-label" th:text="${item.label}">Khoản mục</span>
+                                <span class="breakdown-val" th:text="${item.value}">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BẢNG THAM CHIẾU CHI TIẾT CÁCH TÍNH -->
+            <section class="reference-section" th:if="${guide != null and guide.hasTable()}" aria-label="Bảng tham chiếu cách tính">
+                <h2 class="reference-title" th:text="${guide.tableTitle}">Bảng tham chiếu cách tính</h2>
+                <div class="table-scroll">
+                    <table class="ref-table">
+                        <thead>
+                        <tr>
+                            <th th:each="header : ${guide.tableHeaders}" th:text="${header}">Cột</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row : ${guide.tableRows}">
+                            <td th:each="cell : ${row}" th:text="${cell}">Giá trị</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </article>
     </section>
 </main>
 
-<footer class="footer">
-    JavaCBP · Lập trình hướng cấu phần (Component-Based Programming) · Spring Boot 3 · Java 17
-</footer>
 </body>
 </html>

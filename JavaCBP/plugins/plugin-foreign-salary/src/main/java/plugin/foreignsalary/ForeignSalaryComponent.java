@@ -1,5 +1,7 @@
 package plugin.foreignsalary;
 
+import core.contracts.CalculationGuide;
+import core.contracts.CalculationGuide.HighlightStat;
 import core.contracts.IComponentLogger;
 import core.contracts.IComponentRegistry;
 import core.contracts.IExchangeRateService;
@@ -39,7 +41,7 @@ public class ForeignSalaryComponent implements IToolComponent, IRequiresServices
     @Override public String getId() { return "foreign-salary"; }
     @Override public String getName() { return "Lương ngoại tệ → VNĐ"; }
     @Override public String getVersion() { return "1.0.0"; }
-    @Override public String getDescription() { return "Quy đổi lương ngoại tệ sang VNĐ, trừ bảo hiểm & thuế — dùng lại cả ExchangeRate và TaxEngine."; }
+    @Override public String getDescription() { return "Quy đổi lương Gross ngoại tệ sang VNĐ, khấu trừ bảo hiểm và thuế TNCN để tính lương Net."; }
 
     @Override
     public List<Class<?>> getRequiredServices() {
@@ -64,9 +66,33 @@ public class ForeignSalaryComponent implements IToolComponent, IRequiresServices
                 ? rates.getSupportedCurrencies().stream().filter(c -> !c.equals("VND")).toList()
                 : FALLBACK_CURRENCIES;
         return List.of(
-                new InputField("amount", "Lương Gross (ngoại tệ/tháng)", "number", "2000"),
-                new InputField("currency", "Loại tiền", "select", "USD", currencies),
-                new InputField("dependents", "Số người phụ thuộc", "number", "0"));
+                new InputField("amount", "Lương Gross ngoại tệ / tháng", "number", "2000", "Ngoại tệ", "VD: 2000"),
+                new InputField("currency", "Loại tiền tệ", "select", "USD", currencies),
+                new InputField("dependents", "Số người phụ thuộc", "number", "0", "Người", "0"));
+    }
+
+    @Override
+    public CalculationGuide getCalculationGuide() {
+        return new CalculationGuide(
+                List.of(
+                        "Quy đổi lương Gross ngoại tệ sang VNĐ theo bảng tỷ giá tham chiếu cố định (1 USD = 25.000đ, 1 EUR = 27.000đ, 1 JPY = 170đ).",
+                        "Trừ khoản bảo hiểm bắt buộc 10,5% trên mức lương Gross đã quy đổi ra VNĐ.",
+                        "Tính thuế TNCN lũy tiến 7 bậc sau khi giảm trừ bản thân 11.000.000đ và 4.400.000đ cho mỗi người phụ thuộc, rồi quy đổi lương Net ngược lại ngoại tệ để tiện đối chiếu."
+                ),
+                "Công thức: Gross (VNĐ) = Lương ngoại tệ × Tỷ giá → Bảo hiểm = 10,5% × Gross (VNĐ) → Lương Net (VNĐ) = Gross (VNĐ) − Bảo hiểm − Thuế TNCN.",
+                List.of(
+                        new HighlightStat("Giảm trừ bản thân", "11.000.000đ"),
+                        new HighlightStat("Người phụ thuộc", "4.400.000đ / người"),
+                        new HighlightStat("Bảo hiểm bắt buộc", "10,5% Gross VNĐ")
+                ),
+                "Bảng tỷ giá tham chiếu quy đổi lương ngoại tệ",
+                List.of("Mã ngoại tệ", "Tên đồng tiền", "Tỷ giá quy đổi sang VNĐ", "Ví dụ lương Gross 2.000 đơn vị"),
+                List.of(
+                        List.of("USD", "Đô la Mỹ", "1 USD = 25.000 VNĐ", "50.000.000 VNĐ"),
+                        List.of("EUR", "Đồng Euro", "1 EUR = 27.000 VNĐ", "54.000.000 VNĐ"),
+                        List.of("JPY", "Yên Nhật", "1 JPY = 170 VNĐ", "340.000 VNĐ")
+                )
+        );
     }
 
     @Override

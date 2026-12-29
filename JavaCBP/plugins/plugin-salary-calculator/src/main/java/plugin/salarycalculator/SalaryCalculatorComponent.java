@@ -1,5 +1,7 @@
 package plugin.salarycalculator;
 
+import core.contracts.CalculationGuide;
+import core.contracts.CalculationGuide.HighlightStat;
 import core.contracts.IComponentLogger;
 import core.contracts.IComponentRegistry;
 import core.contracts.IRequiresServices;
@@ -32,7 +34,7 @@ public class SalaryCalculatorComponent implements IToolComponent, IRequiresServi
     @Override public String getId() { return "salary-gross-net"; }
     @Override public String getName() { return "Tính lương Gross → Net"; }
     @Override public String getVersion() { return "1.0.0"; }
-    @Override public String getDescription() { return "Trừ bảo hiểm 10,5% rồi tính thuế TNCN để ra lương thực nhận — dùng lại cấu phần TaxEngine."; }
+    @Override public String getDescription() { return "Khấu trừ bảo hiểm bắt buộc 10,5% và thuế TNCN để tính lương thực nhận hàng tháng."; }
 
     @Override
     public List<Class<?>> getRequiredServices() {
@@ -53,8 +55,34 @@ public class SalaryCalculatorComponent implements IToolComponent, IRequiresServi
     @Override
     public List<InputField> getInputFields() {
         return List.of(
-                new InputField("grossSalary", "Lương Gross (VNĐ/tháng)", "number", "30000000"),
-                new InputField("dependents", "Số người phụ thuộc", "number", "0"));
+                new InputField("grossSalary", "Thu nhập (Gross)", "number", "30000000", "VNĐ", "VD: 30000000"),
+                new InputField("dependents", "Số người phụ thuộc", "number", "0", "Người", "0"));
+    }
+
+    @Override
+    public CalculationGuide getCalculationGuide() {
+        return new CalculationGuide(
+                List.of(
+                        "Trích bảo hiểm bắt buộc phần người lao động đóng 10,5% trên tổng lương Gross (gồm BHXH 8%, BHYT 1,5%, BHTN 1% — mô phỏng chưa áp mức trần đóng).",
+                        "Áp dụng mức giảm trừ gia cảnh bản thân 11.000.000 VNĐ/tháng và người phụ thuộc 4.400.000 VNĐ/người/tháng.",
+                        "Phần thu nhập tính thuế còn lại được đưa vào biểu thuế TNCN lũy tiến 7 bậc (5% – 35%) để tính số thuế phải nộp."
+                ),
+                "Công thức: Lương Net = Lương Gross − Bảo hiểm (10,5% × Gross) − Thuế TNCN. Trong đó Thu nhập tính thuế = max(0, Lương Gross − Bảo hiểm − 11.000.000 − Số NPT × 4.400.000).",
+                List.of(
+                        new HighlightStat("Giảm trừ gia cảnh bản thân", "11.000.000đ"),
+                        new HighlightStat("Người phụ thuộc", "4.400.000đ / người"),
+                        new HighlightStat("Bảo hiểm bắt buộc (NLĐ)", "10,5% Gross")
+                ),
+                "Các bước khấu trừ từ Lương Gross sang Lương Net",
+                List.of("Bước", "Khoản mục", "Tỷ lệ / Định mức", "Diễn giải cách tính"),
+                List.of(
+                        List.of("1", "Bảo hiểm bắt buộc", "10,5%", "BHXH (8%) + BHYT (1,5%) + BHTN (1%) nhân với Lương Gross"),
+                        List.of("2", "Thu nhập trước thuế", "89,5% Gross", "Lương Gross − Khoản bảo hiểm bắt buộc"),
+                        List.of("3", "Giảm trừ gia cảnh", "11tr + 4,4tr/NPT", "Trừ giảm trừ bản thân và người phụ thuộc đăng ký"),
+                        List.of("4", "Thuế TNCN lũy tiến", "5% → 35% (7 bậc)", "Tính trên phần Thu nhập tính thuế dương theo từng bậc"),
+                        List.of("5", "Lương thực nhận (Net)", "Còn lại", "Lương Gross − Bảo hiểm bắt buộc − Thuế TNCN")
+                )
+        );
     }
 
     @Override
