@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>demo.cbp</groupId>
+        <artifactId>javacbp</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>app-host</artifactId>
+    <packaging>jar</packaging>
+    <name>App.Host</name>
+    <description>Container + Web UI (Spring Boot MVC + Thymeleaf)</description>
+
+    <dependencies>
+        <!--
+          RÀNG BUỘC KIẾN TRÚC: Host CHỈ phụ thuộc core-contracts.
+          Tuyệt đối không phụ thuộc bất kỳ module plugin-* nào - plugin được nạp động lúc runtime
+          từ thư mục plugins/.
+        -->
+        <dependency>
+            <groupId>demo.cbp</groupId>
+            <artifactId>core-contracts</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- Chạy với thư mục làm việc = app-host/ => thư mục plugin là app-host/plugins/ -->
+                    <workingDirectory>${project.basedir}</workingDirectory>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

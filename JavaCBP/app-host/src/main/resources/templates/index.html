@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Trang chủ - Máy tính &amp; Chuyển đổi (CBP · Java Spring)</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}"/>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <span class="logo">⚙</span>
+        <div>
+            <h1>Máy tính &amp; Chuyển đổi đơn vị</h1>
+            <p class="subtitle">Kiến trúc Hướng Cấu Phần · Plugin động · Java Spring Boot</p>
+        </div>
+    </div>
+    <div class="topbar-actions">
+        <span class="badge" th:text="|${plugins.size()} tính năng · ${services.size()} dịch vụ dùng chung|"></span>
+        <form th:action="@{/reload}" method="post">
+            <input type="hidden" name="selectedId" th:value="${selectedId}"/>
+            <button type="submit" class="btn btn-primary">⟳ Nạp lại cấu phần (Reload Plugins)</button>
+        </form>
+    </div>
+</header>
+
+<div class="flash" th:if="${message != null}" th:text="${message}"></div>
+
+<main class="layout">
+    <!-- CỘT TRÁI: danh sách cấu phần -->
+    <aside class="panel">
+        <h2>Tính năng (cấu phần có giao diện)</h2>
+
+        <div class="empty" th:if="${plugins.isEmpty()}">
+            <p><strong>Chưa có tính năng nào được nạp.</strong></p>
+            <p th:if="${pluginFolderEmpty}">Thư mục <code>plugins/</code> đang trống.</p>
+            <ol>
+                <li>Build: <code>mvn package</code></li>
+                <li>Chép file <code>plugin-*.jar</code> từ <code>plugins/&lt;tên&gt;/target/</code></li>
+                <li>Dán vào <code>app-host/plugins/</code></li>
+                <li>Bấm <strong>Reload Plugins</strong> — không cần tắt server.</li>
+            </ol>
+            <p class="muted small">Đường dẫn: <code th:text="${pluginDirectory}"></code></p>
+        </div>
+
+        <ul class="plugin-list" th:unless="${plugins.isEmpty()}">
+            <li th:each="p : ${plugins}">
+                <a class="plugin-card"
+                   th:classappend="${selectedId != null and selectedId == p.instance.id} ? 'active'"
+                   th:href="@{/(selectedId=${p.instance.id})}">
+                    <div class="plugin-head">
+                        <span class="plugin-name" th:text="${p.instance.name}"></span>
+                        <span class="version" th:text="|v${p.instance.version}|"></span>
+                    </div>
+                    <p class="plugin-desc" th:text="${p.instance.description}"></p>
+                    <div class="plugin-meta">
+                        <span th:text="|📦 ${p.fileName}|"></span>
+                        <span th:text="|🕒 ${p.loadedAtText}|"></span>
+                    </div>
+                    <div class="dep-chips" th:unless="${p.dependencies.isEmpty()}">
+                        <span th:each="d : ${p.dependencies}" class="chip"
+                              th:classappend="${d.available} ? 'ok' : 'missing'"
+                              th:text="${(d.available ? '✔ ' : '✘ ') + d.interfaceName}"></span>
+                    </div>
+                </a>
+            </li>
+        </ul>
+
+        <h2 class="section-title">Cấu phần dịch vụ dùng chung</h2>
+        <p class="muted small">Không có giao diện; được nhiều tính năng tái sử dụng qua interface (cùng một thể hiện).</p>
+
+        <div class="empty small" th:if="${services.isEmpty()}">
+            Chưa nạp cấu phần dịch vụ nào. Chép <code>plugin-tax-engine.jar</code> / <code>plugin-exchange-rate.jar</code>
+            vào <code>plugins/</code> rồi Reload.
+        </div>
+
+        <ul class="plugin-list" th:unless="${services.isEmpty()}">
+            <li class="service-card" th:each="s : ${services}">
+                <div class="plugin-head">
+                    <span class="plugin-name" th:text="${s.instance.name}"></span>
+                    <span class="version" th:text="|v${s.instance.version}|"></span>
+                </div>
+                <p class="plugin-desc" th:text="${s.instance.description}"></p>
+                <div class="small">Cung cấp: <code th:each="i : ${s.providedInterfaces}" th:text="${i}"></code></div>
+                <div class="small used-by">
+                    Được dùng bởi <strong th:text="${s.usedBy.size()}"></strong> tính năng<span
+                        th:unless="${s.usedBy.isEmpty()}" th:text="|: ${#strings.listJoin(s.usedBy, ', ')}|"></span>
+                </div>
+                <div class="plugin-meta">
+                    <span th:text="|📦 ${s.fileName}|"></span>
+                    <span th:text="|🕒 ${s.loadedAtText}|"></span>
+                </div>
+            </li>
+        </ul>
+    </aside>
+
+    <!-- CỘT PHẢI: thực thi động + nhật ký -->
+    <section class="right">
+        <div class="panel" th:if="${selected == null}">
+            <h2>Khu vực thực thi</h2>
+            <p class="muted">Chọn một tính năng ở cột trái để bắt đầu. Form nhập liệu sẽ được sinh tự động từ
+                <code>getInputFields()</code>.</p>
+            <div class="result error" th:if="${result != null}" th:text="${result}"></div>
+        </div>
+
+        <div class="panel" th:if="${selected != null}">
+            <h2><span th:text="${selected.instance.name}"></span>
+                <span class="version" th:text="|v${selected.instance.version}|"></span></h2>
+            <p class="muted" th:text="${selected.instance.description}"></p>
+
+            <div class="deps-box" th:unless="${selected.dependencies.isEmpty()}">
+                <div class="deps-title">Cấu phần dùng chung mà tính năng này tái sử dụng:</div>
+                <div th:each="d : ${selected.dependencies}" class="dep"
+                     th:classappend="${d.available} ? 'ok' : 'missing'">
+                    <span th:text="${d.available} ? '✔' : '✘'"></span>
+                    <code th:text="${d.interfaceName}"></code>
+                    <span th:text="${d.available ? '→ ' + d.providerName : '→ chưa được nạp (thiếu file .jar)'}"></span>
+                </div>
+            </div>
+
+            <form th:action="@{/execute}" method="post" class="dynamic-form">
+                <input type="hidden" name="componentId" th:value="${selected.instance.id}"/>
+
+                <div class="field" th:each="f : ${fields}">
+                    <label th:for="|f_${f.key}|" th:text="${f.label}"></label>
+                    <th:block th:switch="${f.fieldType}">
+                        <select th:case="'select'" th:id="|f_${f.key}|" th:name="|inputs[${f.key}]|">
+                            <option th:each="opt : ${f.options}" th:value="${opt}" th:text="${opt}"
+                                    th:selected="${opt == values[f.key]}"></option>
+                        </select>
+                        <input th:case="'number'" type="number" step="any" th:id="|f_${f.key}|"
+                               th:name="|inputs[${f.key}]|" th:value="${values[f.key]}"/>
+                        <input th:case="*" type="text" th:id="|f_${f.key}|"
+                               th:name="|inputs[${f.key}]|" th:value="${values[f.key]}"/>
+                    </th:block>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-success">▶ Thực thi</button>
+                </div>
+            </form>
+
+            <div class="result" th:if="${result != null}" th:classappend="${resultIsError} ? 'error' : 'ok'">
+                <div class="result-label" th:text="${resultIsError} ? 'Lỗi' : 'Kết quả'"></div>
+                <div class="result-value" th:text="${result}"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Nhật ký hệ thống (System Logs)</h2>
+                <form th:action="@{/clear-logs}" method="post">
+                    <input type="hidden" name="selectedId" th:value="${selectedId}"/>
+                    <button type="submit" class="btn btn-ghost">🗑 Xóa log</button>
+                </form>
+            </div>
+            <p class="muted small">Plugin gọi ngược Required Interface <code>IComponentLogger</code> do Host cung cấp.</p>
+
+            <p class="muted" th:if="${logs.isEmpty()}">Chưa có nhật ký.</p>
+            <div class="log-wrap" th:unless="${logs.isEmpty()}">
+                <table class="logs">
+                    <thead>
+                    <tr><th>Thời gian</th><th>Cấu phần</th><th>Nội dung</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="log : ${logs}" th:class="${log.componentName == 'Host'} ? 'host' : 'plugin'">
+                        <td class="nowrap" th:text="${log.timeText}"></td>
+                        <td class="nowrap"><span class="tag" th:text="${log.componentName}"></span></td>
+                        <td th:text="${log.message}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    JavaCBP · Lập trình hướng cấu phần (Component-Based Programming) · Spring Boot 3 · Java 17
+</footer>
+</body>
+</html>

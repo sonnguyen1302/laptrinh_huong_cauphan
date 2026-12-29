@@ -1,0 +1,142 @@
+package plugin.foreignsalary;
+
+import core.contracts.IComponentLogger;
+import core.contracts.IComponentRegistry;
+import core.contracts.IExchangeRateService;
+import core.contracts.IRequiresServices;
+import core.contracts.ITaxEngine;
+import core.contracts.IToolComponent;
+import core.contracts.InputField;
+import core.contracts.TaxResult;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * TÍNH NĂNG: Lương ngoại tệ → VNĐ (minh họa).
+ * Ghép (compose) HAI cấu phần dịch vụ dùng chung:
+ * <ul>
+ *   <li>{@link IExchangeRateService}: đổi lương ngoại tệ sang VNĐ và đổi lương Net ngược lại;</li>
+ *   <li>{@link ITaxEngine}: tính thuế TNCN.</li>
+ * </ul>
+ */
+public class ForeignSalaryComponent implements IToolComponent, IRequiresServices {
+
+    private static final DecimalFormatSymbols VI = DecimalFormatSymbols.getInstance(Locale.forLanguageTag("vi-VN"));
+    private static final BigDecimal INSURANCE_RATE = new BigDecimal("0.105");
+    private static final List<String> FALLBACK_CURRENCIES = List.of("USD", "EUR", "JPY");
+
+    private IComponentLogger logger;
+    private ITaxEngine taxEngine;
+    private IExchangeRateService rates;
+
+    @Override public String getId() { return "foreign-salary"; }
+    @Override public String getName() { return "Lương ngoại tệ → VNĐ"; }
+    @Override public String getVersion() { return "1.0.0"; }
+    @Override public String getDescription() { return "Quy đổi lương ngoại tệ sang VNĐ, trừ bảo hiểm & thuế — dùng lại cả ExchangeRate và TaxEngine."; }
+
+    @Override
+    public List<Class<?>> getRequiredServices() {
+        return List.of(IExchangeRateService.class, ITaxEngine.class);
+    }
+
+    @Override
+    public void initialize(IComponentLogger logger) {
+        this.logger = logger;
+        logger.log(getName(), "Đã khởi tạo cấu phần v" + getVersion() + ".");
+    }
+
+    @Override
+    public void resolveServices(IComponentRegistry registry) {
+        rates = registry.resolve(IExchangeRateService.class);
+        taxEngine = registry.resolve(ITaxEngine.class);
+    }
+
+    @Override
+    public List<InputField> getInputFields() {
+        List<String> currencies = rates != null
+                ? rates.getSupportedCurrencies().stream().filter(c -> !c.equals("VND")).toList()
+                : FALLBACK_CURRENCIES;
+        return List.of(
+                new InputField("amount", "Lương Gross (ngoại tệ/tháng)", "number", "2000"),
+                new InputField("currency", "Loại tiền", "select", "USD", currencies),
+                new InputField("dependents", "Số người phụ thuộc", "number", "0"));
+    }
+
+    @Override
+    public String execute(Map<String, String> inputs) {
+        List<String> missing = new ArrayList<>();
+        if (rates == null) missing.add("IExchangeRateService (plugin-exchange-rate.jar)");
+        if (taxEngine == null) missing.add("ITaxEngine (plugin-tax-engine.jar)");
+        if (!missing.isEmpty()) {
+            log("Lỗi: thiếu cấu phần phụ thuộc " + String.join(", ", missing) + ".");
+            return "Lỗi: Thiếu cấu phần phụ thuộc " + String.join(", ", missing) + " — hãy chép vào plugins/ rồi bấm Reload.";
+        }
+
+        String rawAmount = inputs.get("amount");
+        String currency = inputs.get("currency");
+        String rawDependents = inputs.get("dependents");
+
+        BigDecimal amount = parseDecimal(rawAmount);
+        if (amount == null || amount.signum() < 0) {
+            log("Lỗi dữ liệu: số tiền '" + rawAmount + "' không hợp lệ.");
+            return "Lỗi: Lương phải là một số không âm.";
+        }
+
+        if (currency == null || !rates.getSupportedCurrencies().contains(currency)) {
+            log("Lỗi dữ liệu: loại tiền '" + currency + "' không hỗ trợ.");
+            return "Lỗi: Loại tiền không được hỗ trợ.";
+        }
+
+        Integer dependents = parseDependents(rawDependents);
+        if (dependents == null) {
+            log("Lỗi dữ liệu: số người phụ thuộc '" + rawDependents + "' không hợp lệ.");
+            return "Lỗi: Số người phụ thuộc phải là số nguyên không âm.";
+        }
+
+        BigDecimal grossVnd = rates.convert(amount, currency, "VND", getName()).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal insurance = grossVnd.multiply(INSURANCE_RATE).setScale(0, RoundingMode.HALF_UP);
+        TaxResult tax = taxEngine.calculate(grossVnd.subtract(insurance), dependents, getName());
+        BigDecimal netVnd = grossVnd.subtract(insurance).subtract(tax.tax());
+        BigDecimal netForeign = rates.convert(netVnd, "VND", currency, getName());
+
+        String text = "Gross: " + fmt(amount, "#,##0.##") + " " + currency + " = " + fmt(grossVnd, "#,##0") + " VNĐ | "
+                + "Bảo hiểm (10,5%): " + fmt(insurance, "#,##0") + " | Thuế TNCN: " + fmt(tax.tax(), "#,##0") + " | "
+                + "Net: " + fmt(netVnd, "#,##0") + " VNĐ ≈ " + fmt(netForeign, "#,##0.##") + " " + currency
+                + " (" + rates.getRateNote() + ")";
+        log("Thực thi thành công: " + fmt(amount, "#,##0.##") + " " + currency + " → Net " + fmt(netVnd, "#,##0") + " VNĐ");
+        return text;
+    }
+
+    private static BigDecimal parseDecimal(String raw) {
+        try {
+            return new BigDecimal(raw.trim());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static Integer parseDependents(String raw) {
+        if (raw == null || raw.isBlank()) return 0;
+        try {
+            int v = Integer.parseInt(raw.trim());
+            return v >= 0 ? v : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String fmt(BigDecimal n, String pattern) {
+        return new DecimalFormat(pattern, VI).format(n);
+    }
+
+    private void log(String message) {
+        if (logger != null) logger.log(getName(), message);
+    }
+}

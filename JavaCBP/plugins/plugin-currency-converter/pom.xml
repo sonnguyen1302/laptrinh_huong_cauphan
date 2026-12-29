@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>demo.cbp</groupId>
+        <artifactId>javacbp</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>plugin-currency-converter</artifactId>
+    <packaging>jar</packaging>
+    <name>Plugin.CurrencyConverter</name>
+
+    <dependencies>
+        <!--
+          scope=provided: chỉ dùng core-contracts lúc BIÊN DỊCH, KHÔNG đóng gói kèm vào .jar của plugin.
+          Lúc chạy, các kiểu core.contracts.* được lấy từ ClassLoader của Host
+          (tránh lỗi xung đột định danh kiểu - giống Private=false + ExcludeAssets=runtime bên .NET).
+        -->
+        <dependency>
+            <groupId>demo.cbp</groupId>
+            <artifactId>core-contracts</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+    </build>
+</project>

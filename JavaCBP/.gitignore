@@ -1,0 +1,15 @@
+target/
+*.class
+*.log
+
+# Runtime plugins folder (keep .gitkeep only)
+app-host/plugins/*.jar
+
+# IDE files
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+.DS_Store
